@@ -189,7 +189,8 @@ if (C.onMode) { try { C.onMode(m); } catch(e){} }
 if (focus){ var b = document.getElementById("lltr-mode-"+m); if (b) b.focus(); }
 }
 function activate(el, keepFocus){
-if (S.open === el.id){ closeB(!keepFocus); return; }
+var shown = C.root.querySelector(".lltr-b");
+if (S.open === el.id && shown && shown.offsetWidth > 0){ closeB(!keepFocus); return; }
 if (el.hasAttribute("data-ps")) logPhrase(+el.getAttribute("data-ps"));
 else logWord(el.getAttribute("data-k"), +el.getAttribute("data-s"));
 openB(el, keepFocus);
@@ -256,6 +257,8 @@ getMode: function(){ return S.mode; },
 restore: function(){ if (S.open){ var el = document.getElementById(S.open); if (el && C.enabled) openB(el, true); else S.open = null; } },
 setEnabled: function(on){ C.enabled = !!on; if (!on) closeB(false); rerenderAll(); },
 report: function(){ return { mots_consultes:S.lookups.map(function(x){return x.item;}), phrases_traduites:S.sentences.length, a_reviser:S.toRevise.slice(), rappels_consultes:S.rcSeen.map(function(id){ return (S.rcData[id]||{}).titre || id; }), detail:S.lookups.concat(S.sentences) }; },
-state: S
+state: S,
+diag: function(){ return { init: !!C, racine_liee: !!C && BOUND === C.root, racine_dans_page: !!C && document.contains(C.root), actif: !!C && !!C.enabled,
+bulle_ouverte: S.open, bulle_dans_page: !!(C && C.root.querySelector(".lltr-b")), phrases: C && C.sent ? C.sent.length : 0, mode: S.mode }; }
 };
 })();

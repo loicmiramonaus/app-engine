@@ -59,6 +59,8 @@ var h = { sendPrompt: typeof sendPrompt === "function", traduction: typeof LLTR 
 motsCliquables: C && C.root ? C.root.querySelectorAll(".lltr-w,.lltr-sp").length : 0,
 audio: "speechSynthesis" in window, voix: ("speechSynthesis" in window) ? speechSynthesis.getVoices().length : 0 };
 if (typeof LLTR !== "undefined" && LLTR.getMode) h.modeSelection = LLTR.getMode();
+if (typeof LLTR !== "undefined" && LLTR.diag){ try { h.traductionEtat = LLTR.diag(); } catch(e){ h.traductionEtat = String(e); } }
+if (typeof LL !== "undefined" && LL.mounts) h.montages = LL.mounts();
 return h;
 }
 function report(){
@@ -106,7 +108,8 @@ if (!el || !C || !C.root || !C.root.contains(el) || el.closest("#lldbg-ban")) re
 log("clic", labelOf(el));
 if (el.hasAttribute("data-dbg-silent") || el.tagName === "A" || el.disabled || el.getAttribute("aria-disabled") === "true") return;
 var m0 = MUT, p0 = LASTPROMPT, name = labelOf(el);
-setTimeout(function(){ if (MUT === m0 && LASTPROMPT === p0) issue(L.sansEffet.replace("{x}", name), el.id || ""); }, 700);
+var where = (el.className || "") + (el.closest && el.closest(".ll-root") ? " dans l'écran" : "");
+setTimeout(function(){ if (MUT === m0 && LASTPROMPT === p0) issue(L.sansEffet.replace("{x}", name), (el.id || "") + " | " + where); }, 700);
 }, true);
 document.addEventListener("keydown", function(ev){ var tg = ev.target && ev.target.tagName; if (tg === "INPUT" || tg === "TEXTAREA" || tg === "SELECT") return; if (ev.key === "Enter" || ev.key === " " || ev.key === "Escape") log("touche", (ev.key === " " ? "Espace" : ev.key) + " " + labelOf(ev.target)); }, true);
 }

@@ -1,5 +1,5 @@
 var LL = (function(){
-var VERSION = "1.0.0";
+var VERSION = "1.0.1", MOUNTS = 0;
 var L = {
 sauvegarder:"Sauvegarder", sauvegardeEnCours:"Sauvegarde en cours…", evaluer:"Faire évaluer mon niveau", envoi:"Envoi…", envoye:"Envoyé",
 retour:"Retour au tableau de bord", sauverPuisRevenir:"Sauvegarder puis revenir", revenirSans:"Revenir sans sauvegarder", pasSauve:"Tes résultats ne sont pas encore sauvegardés.",
@@ -682,6 +682,9 @@ render();
 function mount(id, spec){
 var root = typeof id === "string" ? document.getElementById(id) : id;
 if (!root){ return; }
+MOUNTS++;
+if (root.getAttribute("data-ll-mounted") === "1") return;
+root.setAttribute("data-ll-mounted", "1");
 css(); labels(spec.ui);
 try {
 var e = spec.ecran;
@@ -699,5 +702,5 @@ root.innerHTML = '<div class="ll-root"><div class="ll-err" role="alert">L\'écra
 if (typeof LLDBG !== "undefined"){ LLDBG.init({ root:root, ecran:spec && spec.ecran, version:"moteur " + VERSION }); LLDBG.issue("Écran non affiché", err && (err.message || String(err))); }
 }
 }
-return { mount:mount, version:VERSION, labels:L };
+return { mount:mount, version:VERSION, labels:L, mounts:function(){ return MOUNTS; } };
 })();
