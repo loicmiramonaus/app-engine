@@ -1,5 +1,5 @@
 var LL = (function(){
-var VERSION = "1.0.3", MOUNTS = 0;
+var VERSION = "1.0.4", MOUNTS = 0;
 var L = {
 sauvegarder:"Sauvegarder", sauvegardeEnCours:"Sauvegarde en cours…", evaluer:"Faire évaluer mon niveau", envoi:"Envoi…", envoye:"Envoyé",
 retour:"Retour au tableau de bord", sauverPuisRevenir:"Sauvegarder puis revenir", revenirSans:"Revenir sans sauvegarder", pasSauve:"Tes résultats ne sont pas encore sauvegardés.",
@@ -558,7 +558,14 @@ function pratiqueLibre(root, spec){
 var st = { comp:"mix", duree:10, focus:"", texte:"", err:"", sent:false };
 var sc = new Screen(root, spec, "pratique-libre", false);
 sc.snapshot = function(){ return { competence:st.comp, duree:st.duree, focus:st.focus }; };
-var comps = spec.competences || [["mix", L.mixRecommande], ["grammaire", "Grammaire"], ["vocabulaire", "Vocabulaire"], ["lecture", "Lecture"], ["ecoute", "Écoute"], ["ecrit", "Écrit"]];
+var CNOM = { mix:L.mixRecommande, grammaire:"Grammaire", vocabulaire:"Vocabulaire", lecture:"Lecture", ecoute:"Écoute", ecrit:"Écrit", oral:"Oral" };
+function cid(x){ return String(x || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z_]/g, ""); }
+var comps = (spec.competences && spec.competences.length ? spec.competences : ["mix", "grammaire", "vocabulaire", "lecture", "ecoute", "ecrit"]).map(function(c){
+if (Array.isArray(c)) return [String(c[0]), String(c[1] != null ? c[1] : (CNOM[cid(c[0])] || c[0]))];
+if (c && typeof c === "object"){ var i = c.id || c.valeur || c.value || c.label || c.nom; return [String(i), String(c.label || c.nom || CNOM[cid(i)] || i)]; }
+var k = cid(c); return [k || String(c), CNOM[k] || (String(c).charAt(0).toUpperCase() + String(c).slice(1))];
+}).filter(function(c){ return c[0]; });
+if (!comps.some(function(c){ return cid(c[0]) === "mix"; })) comps.unshift(["mix", L.mixRecommande]);
 function render(){ sc.paint(function(){
 var h = '<p class="ll-sr">' + esc(L.pratiqueLibre) + '</p><h2>' + esc(L.pratiqueLibre) + '</h2>';
 h += '<div id="ll-pc-l"><strong>' + esc(L.competence) + '</strong></div><div class="ll-row" role="radiogroup" aria-labelledby="ll-pc-l">' + comps.map(function(c){ var on = st.comp === c[0];
