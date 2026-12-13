@@ -1,5 +1,5 @@
 var LL = (function(){
-var VERSION = "1.0.2", MOUNTS = 0;
+var VERSION = "1.0.3", MOUNTS = 0;
 var L = {
 sauvegarder:"Sauvegarder", sauvegardeEnCours:"Sauvegarde en cours…", evaluer:"Faire évaluer mon niveau", envoi:"Envoi…", envoye:"Envoyé",
 retour:"Retour au tableau de bord", sauverPuisRevenir:"Sauvegarder puis revenir", revenirSans:"Revenir sans sauvegarder", pasSauve:"Tes résultats ne sont pas encore sauvegardés.",
@@ -7,7 +7,7 @@ poser:"Poser une question", poserPh:"Ta question sur ce point", envoyerQ:"Envoye
 precedent:"Précédent", suivant:"Suivant", valider:"Valider", indice:"Indice", jeSaisPas:"Je ne sais pas", question:"Question", sur:"sur",
 revue:"Vérifier mes réponses", nonRepondu:"Sans réponse", repondu:"Répondu", soumettre:"Rendre le test", confirmer:"Confirmer et rendre", annuler:"Annuler",
 confirmTxt:"Tu ne pourras plus modifier tes réponses.", manque:"Réponds à toutes les questions (ou « Je ne sais pas ») avant de rendre.", reponseVide:"Réponds d'abord.",
-resultat:"Résultat", correction:"Correction", taReponse:"Ta réponse", trouPh:"Le mot manquant ou la phrase entière", trouAide:"Écris le mot manquant ou la phrase entière : les deux sont acceptés.", bonneReponse:"Bonne réponse", correct:"Correct", incorrect:"À revoir",
+resultat:"Résultat", correction:"Correction", taReponse:"Ta réponse", lancerTest:"Passer le test", trouPh:"Le mot manquant ou la phrase entière", trouAide:"Écris le mot manquant ou la phrase entière : les deux sont acceptés.", bonneReponse:"Bonne réponse", correct:"Correct", incorrect:"À revoir",
 ecritEnvoye:"Envoyé à Claude pour évaluation", parFormat:"Par format", indicesUtilises:"Indices utilisés", aucune:"aucune",
 ecouter:"Écouter", stop:"Arrêter", phrasePrec:"Phrase précédente", phraseSuiv:"Phrase suivante", vitesse:"Vitesse", audioIndispo:"L'audio n'est pas disponible sur cet appareil : cette question n'est pas comptée.",
 ordreAide:"Touche les mots dans l'ordre.", effacer:"Effacer", assocAide:"Touche un élément à gauche, puis son correspondant à droite.",
@@ -476,6 +476,9 @@ function etapeLabel(e){ return { revisions:L.faireRevisions, controle:L.passerCo
 function render(){ sc.paint(function(){
 var h = '<p class="ll-sr">' + esc(L.programme) + '</p><h2>' + esc(spec.langue || "") + '</h2>';
 if (spec.niveaux){ h += '<div class="ll-kv">' + Object.keys(spec.niveaux).map(function(k){ return '<div class="ll-metric"><span class="ll-mut">' + esc(k) + '</span><b>' + esc(spec.niveaux[k] || L.nonEvalue) + '</b></div>'; }).join("") + '</div>'; }
+(spec.evaluations || []).forEach(function(e, j){
+h += '<div class="ll-card" role="status" style="border-color:var(--acc);background:var(--acc-t,rgba(47,111,237,.08))"><div><strong>' + esc(e.titre || "") + '</strong></div>' + (e.detail ? '<div class="ll-mut">' + esc(e.detail) + '</div>' : '') +
+'<div class="ll-row"><button type="button" class="pri" id="ll-ev-' + j + '" data-go="' + esc(e.cible || "evaluer") + '" data-ev="' + j + '">' + esc(e.bouton || L.lancerTest) + ' ↗</button></div></div>'; });
 h += '<h3>' + esc(L.programme) + '</h3><div class="ll-card">';
 var revTxt = { a_faire:L.aFaire, faites:L.faites, aucune_due:L.aucuneDue }[P.revisions] + (spec.H && spec.H.revisions_dues && P.revisions === "a_faire" ? " (" + spec.H.revisions_dues + ")" : "");
 var ctrlTxt = { aucun:L.aucun, demain:L.demain, a_faire:L.aFaire, a_repasser:L.aRepasser, a_repasser_demain:L.aRepasser + " " + L.demain }[P.controle] + (P.lecon_a_controler || P.lecon_a_retravailler ? " — " + (P.lecon_a_controler || P.lecon_a_retravailler) : "");
@@ -507,7 +510,9 @@ if (b.hasAttribute("data-lesson")){ if (P.lecon === "disponible"){ send({ action
 if (b.hasAttribute("data-force")){ send({ action:"ouvrir", cible:"lecon", continuer_quand_meme:true, raison:st.panel, programme:P, horodatage:stamp() }); st.panel = null; st.sent = L.envoye; render(); return; }
 if (b.hasAttribute("data-go")){ var g = b.getAttribute("data-go");
 if (g === "lecon" && P.lecon !== "disponible"){ st.panel = P.lecon; render(); return; }
-send({ action:"ouvrir", cible:g, programme:P, horodatage:stamp() }); st.sent = L.envoye; render(); }
+var ev = b.hasAttribute("data-ev") ? (spec.evaluations || [])[+b.getAttribute("data-ev")] : null, m = { action:"ouvrir", cible:g, programme:P, horodatage:stamp() };
+if (ev){ m.evaluation = { cible:ev.cible, competence:ev.competence || null, niveau_vise:ev.niveau_vise || null }; }
+send(m); st.sent = L.envoye; render(); }
 });
 render();
 }
