@@ -106,6 +106,7 @@ document.addEventListener("click", function(ev){
 var el = ev.target.closest && ev.target.closest('button,[role="button"],[role="tab"],[role="radio"],a[href]');
 if (!el || !C || !C.root || !C.root.contains(el) || el.closest("#lldbg-ban")) return;
 log("clic", labelOf(el));
+if (typeof LLTR !== "undefined" && LLTR.recentTap && LLTR.recentTap(el)) return;
 if (el.hasAttribute("data-dbg-silent") || el.tagName === "A" || el.disabled || el.getAttribute("aria-disabled") === "true") return;
 var m0 = MUT, p0 = LASTPROMPT, name = labelOf(el);
 var where = (el.className || "") + (el.closest && el.closest(".ll-root") ? " dans l'écran" : "");

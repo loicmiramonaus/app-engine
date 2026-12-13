@@ -1,5 +1,5 @@
 var LL = (function(){
-var VERSION = "1.0.1", MOUNTS = 0;
+var VERSION = "1.0.2", MOUNTS = 0;
 var L = {
 sauvegarder:"Sauvegarder", sauvegardeEnCours:"Sauvegarde en cours…", evaluer:"Faire évaluer mon niveau", envoi:"Envoi…", envoye:"Envoyé",
 retour:"Retour au tableau de bord", sauverPuisRevenir:"Sauvegarder puis revenir", revenirSans:"Revenir sans sauvegarder", pasSauve:"Tes résultats ne sont pas encore sauvegardés.",
@@ -7,7 +7,7 @@ poser:"Poser une question", poserPh:"Ta question sur ce point", envoyerQ:"Envoye
 precedent:"Précédent", suivant:"Suivant", valider:"Valider", indice:"Indice", jeSaisPas:"Je ne sais pas", question:"Question", sur:"sur",
 revue:"Vérifier mes réponses", nonRepondu:"Sans réponse", repondu:"Répondu", soumettre:"Rendre le test", confirmer:"Confirmer et rendre", annuler:"Annuler",
 confirmTxt:"Tu ne pourras plus modifier tes réponses.", manque:"Réponds à toutes les questions (ou « Je ne sais pas ») avant de rendre.", reponseVide:"Réponds d'abord.",
-resultat:"Résultat", correction:"Correction", taReponse:"Ta réponse", bonneReponse:"Bonne réponse", correct:"Correct", incorrect:"À revoir",
+resultat:"Résultat", correction:"Correction", taReponse:"Ta réponse", trouPh:"Le mot manquant ou la phrase entière", trouAide:"Écris le mot manquant ou la phrase entière : les deux sont acceptés.", bonneReponse:"Bonne réponse", correct:"Correct", incorrect:"À revoir",
 ecritEnvoye:"Envoyé à Claude pour évaluation", parFormat:"Par format", indicesUtilises:"Indices utilisés", aucune:"aucune",
 ecouter:"Écouter", stop:"Arrêter", phrasePrec:"Phrase précédente", phraseSuiv:"Phrase suivante", vitesse:"Vitesse", audioIndispo:"L'audio n'est pas disponible sur cet appareil : cette question n'est pas comptée.",
 ordreAide:"Touche les mots dans l'ordre.", effacer:"Effacer", assocAide:"Touche un élément à gauche, puis son correspondant à droite.",
@@ -198,15 +198,18 @@ if (it.format === "assoc") return Object.keys(a || {}).length === (it.paires || 
 if (it.format === "ecrit" || it.format === "trou") return String(a).trim().length > 0; return true; }
 function correctOf(it){
 if (it.format === "qcm" || it.format === "ecoute") return it.choix[it.bonne];
-if (it.format === "trou") return (it.reponses || [])[0];
+if (it.format === "trou"){ var r0 = (it.reponses || [])[0] || "", ph0 = trouPhrase(it, r0); return ph0 ? r0 + " → " + ph0 : r0; }
 if (it.format === "ordre") return it.reponse || (it.mots || []).join(" ");
 if (it.format === "assoc") return (it.paires || []).map(function(p){ return p[0] + " = " + p[1]; }).join(" ; ");
 return "";
 }
+function trouPhrase(it, r){ var q = Array.isArray(it.q) ? it.q[0] : it.q; q = String(q || "").replace(/\|/g, ""); return q.indexOf("___") >= 0 ? q.split("___").join(r).replace(/\s+(['’])/g, "$1") : ""; }
+function trouOk(it, a){ var na = norm(a); if (!na) return false;
+return (it.reponses || []).some(function(r){ var ph = trouPhrase(it, r); return norm(r) === na || (ph && norm(ph) === na); }); }
 function isRight(k){
 var it = items[k], a = st.ans[k]; if (a === undefined || a === "__idk__") return false;
 if (it.format === "qcm" || it.format === "ecoute") return a === it.bonne;
-if (it.format === "trou") return (it.reponses || []).some(function(r){ return norm(r) === norm(a); });
+if (it.format === "trou") return trouOk(it, a);
 if (it.format === "ordre") return norm((a || []).map(function(j){ return it.mots[j]; }).join(" ")) === norm(it.reponse || it.mots.join(" "));
 if (it.format === "assoc") return (it.paires || []).every(function(p, j){ return a[j] === j; });
 return false;
@@ -258,7 +261,7 @@ h += '<button type="button" role="radio" class="' + cls + '" id="ll-a-' + k + '-
 if (mode === "placement") h += '<button type="button" role="radio" class="ll-opt idk' + (a === "__idk__" ? " sel" : "") + '" id="ll-a-' + k + '-idk" data-pick="' + k + ':idk" aria-checked="' + (a === "__idk__") + '"' + (locked ? ' aria-disabled="true" data-dbg-silent' : '') + '>' + esc(L.jeSaisPas) + '</button>';
 h += '</div>';
 } else if (it.format === "trou"){
-h += '<label class="ll-sr" for="ll-in-' + k + '">' + esc(L.taReponse) + '</label><input type="text" id="ll-in-' + k + '" data-in="' + k + '" value="' + esc(a === "__idk__" ? "" : (a || "")) + '"' + (locked ? ' readonly' : '') + ' autocomplete="off" lang="' + esc(spec.code || "") + '">';
+h += '<label class="ll-sr" for="ll-in-' + k + '">' + esc(L.taReponse) + '</label><input type="text" id="ll-in-' + k + '" data-in="' + k + '" value="' + esc(a === "__idk__" ? "" : (a || "")) + '"' + (locked ? ' readonly' : '') + ' autocomplete="off" placeholder="' + esc(L.trouPh) + '" aria-describedby="ll-th-' + k + '" lang="' + esc(spec.code || "") + '"><div class="ll-mut" id="ll-th-' + k + '" style="font-size:.85em;margin-top:.25rem">' + esc(L.trouAide) + '</div>';
 if (mode === "placement") h += '<button type="button" class="ll-opt idk' + (a === "__idk__" ? " sel" : "") + '" id="ll-a-' + k + '-idk" data-pick="' + k + ':idk" aria-pressed="' + (a === "__idk__") + '">' + esc(L.jeSaisPas) + '</button>';
 } else if (it.format === "ordre"){
 var used = a || [];

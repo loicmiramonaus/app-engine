@@ -14,7 +14,7 @@ function css(){
 if (document.getElementById("lltr-css")) return;
 var st = document.createElement("style"); st.id = "lltr-css";
 st.textContent =
-".lltr-w{cursor:pointer;border-radius:3px;border-bottom:1px dotted var(--mut,#888)}"+
+".lltr-w,.lltr-sp{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:manipulation}.lltr-w{cursor:pointer;border-radius:3px;border-bottom:1px dotted var(--mut,#888)}"+
 ".lltr-w:hover,.lltr-w.on{background:var(--acc-t,rgba(47,111,237,.14))}"+
 ".lltr-sp{cursor:pointer;border-radius:4px;box-decoration-break:clone;-webkit-box-decoration-break:clone}"+
 ".lltr-sp:hover{background:var(--acc-t,rgba(47,111,237,.10))}"+
@@ -205,7 +205,7 @@ if (rb){ var rid = rb.getAttribute("data-rc"); closeB(false); S.rc[rid] = !S.rc[
 var rf = t.closest && t.closest("[data-rcfull]");
 if (rf){ var fid = rf.getAttribute("data-rcfull"); S.rcFull[fid] = !S.rcFull[fid]; redrawRecall(fid, '[data-rcfull="'+(window.CSS&&CSS.escape?CSS.escape(fid):fid)+'"]'); return; }
 var el = t.closest && (t.closest(".lltr-w") || t.closest(".lltr-sp"));
-if (el){ ev.stopPropagation(); activate(el, true); return; }
+if (el){ ev.stopPropagation(); if (TAP.id === el.id && Date.now() - TAP.at < 800) return; activate(el, true); return; }
 var bb = t.closest && t.closest(".lltr-b");
 if (bb){
 var a = t.getAttribute("data-a"), kind = bb.getAttribute("data-kind"), si = +bb.getAttribute("data-s");
@@ -224,6 +224,17 @@ catch(e){ S.asked[k] = false; redo('<div class="st" role="alert">'+esc(L.envoiIm
 return;
 }
 if (S.open) closeB(false);
+}
+var TAP = { id:null, at:0, down:null };
+function tapTarget(t){ if (!C || !C.enabled || !t || !t.closest) return null; var el = t.closest(".lltr-w") || t.closest(".lltr-sp"); return el && C.root.contains(el) ? el : null; }
+function onDown(ev){ var el = tapTarget(ev.target); TAP.down = el ? { id:el.id, x:ev.clientX, y:ev.clientY, t:Date.now() } : null; }
+function onUp(ev){
+var d = TAP.down; TAP.down = null; if (!d) return;
+var el = tapTarget(ev.target); if (!el || el.id !== d.id) return;
+if (Math.abs(ev.clientX - d.x) > 10 || Math.abs(ev.clientY - d.y) > 10 || Date.now() - d.t > 1200) return; // glissement ou appui long : pas un clic
+if (ev.button > 0) return;
+TAP.id = el.id; TAP.at = Date.now();
+activate(el, true);
 }
 function onKey(ev){
 var t = ev.target;
@@ -246,6 +257,8 @@ S.open = null;
 if (!DOCBOUND){
 DOCBOUND = true;
 document.addEventListener("keydown", function(ev){ if (ev.key === "Escape" && S.open && !C.root.contains(ev.target)) closeB(true); });
+if (window.PointerEvent){ window.addEventListener("pointerdown", onDown, true); window.addEventListener("pointerup", onUp, true); }
+else { window.addEventListener("mousedown", onDown, true); window.addEventListener("mouseup", onUp, true); }
 document.addEventListener("click", function(ev){ if (S.open && !ev.lltrHandled && !C.root.contains(ev.target)) closeB(false); });
 }
 },
@@ -258,6 +271,7 @@ restore: function(){ if (S.open){ var el = document.getElementById(S.open); if (
 setEnabled: function(on){ C.enabled = !!on; if (!on) closeB(false); rerenderAll(); },
 report: function(){ return { mots_consultes:S.lookups.map(function(x){return x.item;}), phrases_traduites:S.sentences.length, a_reviser:S.toRevise.slice(), rappels_consultes:S.rcSeen.map(function(id){ return (S.rcData[id]||{}).titre || id; }), detail:S.lookups.concat(S.sentences) }; },
 state: S,
+recentTap: function(el){ return !!el && TAP.id === el.id && Date.now() - TAP.at < 1500; },
 diag: function(){ return { init: !!C, racine_liee: !!C && BOUND === C.root, racine_dans_page: !!C && document.contains(C.root), actif: !!C && !!C.enabled,
 bulle_ouverte: S.open, bulle_dans_page: !!(C && C.root.querySelector(".lltr-b")), phrases: C && C.sent ? C.sent.length : 0, mode: S.mode }; }
 };
