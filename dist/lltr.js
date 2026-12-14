@@ -198,6 +198,11 @@ openB(el, keepFocus);
 function onClick(ev){
 ev.lltrHandled = true; // le bouton cliqué peut être redessiné : ne pas le prendre pour un clic extérieur
 var t = ev.target;
+var tk = tapKey(t);
+if (tk && TAP.key === tk && Date.now() - TAP.at < 800){ if (t.closest && (t.closest(".lltr-w") || t.closest(".lltr-sp"))) ev.stopPropagation(); return; }
+handle(t, ev);
+}
+function handle(t, ev){
 var md = t.closest && t.closest("[data-mode]");
 if (md){ setMode(md.getAttribute("data-mode"), true); return; }
 var rb = t.closest && t.closest("[data-rc]");
@@ -205,7 +210,7 @@ if (rb){ var rid = rb.getAttribute("data-rc"); closeB(false); S.rc[rid] = !S.rc[
 var rf = t.closest && t.closest("[data-rcfull]");
 if (rf){ var fid = rf.getAttribute("data-rcfull"); S.rcFull[fid] = !S.rcFull[fid]; redrawRecall(fid, '[data-rcfull="'+(window.CSS&&CSS.escape?CSS.escape(fid):fid)+'"]'); return; }
 var el = t.closest && (t.closest(".lltr-w") || t.closest(".lltr-sp"));
-if (el){ ev.stopPropagation(); if (TAP.id === el.id && Date.now() - TAP.at < 800) return; activate(el, true); return; }
+if (el){ if (ev) ev.stopPropagation(); activate(el, true); return; }
 var bb = t.closest && t.closest(".lltr-b");
 if (bb){
 var a = t.getAttribute("data-a"), kind = bb.getAttribute("data-kind"), si = +bb.getAttribute("data-s");
@@ -225,16 +230,24 @@ return;
 }
 if (S.open) closeB(false);
 }
-var TAP = { id:null, at:0, down:null };
-function tapTarget(t){ if (!C || !C.enabled || !t || !t.closest) return null; var el = t.closest(".lltr-w") || t.closest(".lltr-sp"); return el && C.root.contains(el) ? el : null; }
-function onDown(ev){ var el = tapTarget(ev.target); TAP.down = el ? { id:el.id, x:ev.clientX, y:ev.clientY, t:Date.now() } : null; }
+var TAP = { key:null, at:0, down:null };
+var TAPSEL = ".lltr-w, .lltr-sp, .lltr-b [data-a], [data-rc], [data-rcfull], [data-mode]";
+function tapTarget(t){ if (!C || !C.enabled || !t || !t.closest) return null; var el = t.closest(TAPSEL); return el && C.root.contains(el) ? el : null; }
+function tapKey(t){
+var el = t && t.closest ? t.closest(TAPSEL) : null; if (!el) return null;
+if (el.id) return "id:" + el.id;
+var bb = el.closest(".lltr-b");
+if (bb && el.hasAttribute("data-a")) return "b:" + (bb.getAttribute("data-k") || "") + ":" + (bb.getAttribute("data-s") || "") + ":" + el.getAttribute("data-a");
+return "a:" + (el.getAttribute("data-rcfull") || el.getAttribute("data-rc") || el.getAttribute("data-mode") || "");
+}
+function onDown(ev){ var el = tapTarget(ev.target); TAP.down = el ? { key:tapKey(el), x:ev.clientX, y:ev.clientY, t:Date.now() } : null; }
 function onUp(ev){
 var d = TAP.down; TAP.down = null; if (!d) return;
-var el = tapTarget(ev.target); if (!el || el.id !== d.id) return;
+var el = tapTarget(ev.target); if (!el || tapKey(el) !== d.key) return;
 if (Math.abs(ev.clientX - d.x) > 10 || Math.abs(ev.clientY - d.y) > 10 || Date.now() - d.t > 1200) return; // glissement ou appui long : pas un clic
 if (ev.button > 0) return;
-TAP.id = el.id; TAP.at = Date.now();
-activate(el, true);
+TAP.key = d.key; TAP.at = Date.now();
+handle(ev.target, null);
 }
 function onKey(ev){
 var t = ev.target;
@@ -271,7 +284,7 @@ restore: function(){ if (S.open){ var el = document.getElementById(S.open); if (
 setEnabled: function(on){ C.enabled = !!on; if (!on) closeB(false); rerenderAll(); },
 report: function(){ return { mots_consultes:S.lookups.map(function(x){return x.item;}), phrases_traduites:S.sentences.length, a_reviser:S.toRevise.slice(), rappels_consultes:S.rcSeen.map(function(id){ return (S.rcData[id]||{}).titre || id; }), detail:S.lookups.concat(S.sentences) }; },
 state: S,
-recentTap: function(el){ return !!el && TAP.id === el.id && Date.now() - TAP.at < 1500; },
+recentTap: function(el){ var k = tapKey(el); return !!k && TAP.key === k && Date.now() - TAP.at < 1500; },
 diag: function(){ return { init: !!C, racine_liee: !!C && BOUND === C.root, racine_dans_page: !!C && document.contains(C.root), actif: !!C && !!C.enabled,
 bulle_ouverte: S.open, bulle_dans_page: !!(C && C.root.querySelector(".lltr-b")), phrases: C && C.sent ? C.sent.length : 0, mode: S.mode }; }
 };
