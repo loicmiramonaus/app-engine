@@ -1,5 +1,5 @@
 var LL = (function(){
-var VERSION = "1.0.6", MOUNTS = 0;
+var VERSION = "1.0.7", MOUNTS = 0;
 var L = {
 sauvegarder:"Sauvegarder", sauvegardeEnCours:"Sauvegarde en cours…", evaluer:"Faire évaluer mon niveau", envoi:"Envoi…", envoye:"Envoyé",
 retour:"Retour au tableau de bord", sauverPuisRevenir:"Sauvegarder puis revenir", revenirSans:"Revenir sans sauvegarder", pasSauve:"Tes résultats ne sont pas encore sauvegardés.",
@@ -183,6 +183,47 @@ if (b.hasAttribute("data-play")){ var p = st.audio[id]; if (p && p.playing) AUDI
 else if (b.hasAttribute("data-pprev")) AUDIO.prev(); else AUDIO.next();
 });
 }
+function coursCarnet(spec, sc, date){
+var X = spec.explications || [], R = spec.resume || {}, num = /l0*(\d+)$/i.exec(spec.cible || "");
+function tx(v){ return Array.isArray(v) ? v[0] : (v || ""); }
+function pair(v){ return Array.isArray(v) ? [v[0] || "", v[1] || ""] : [String(v || ""), ""]; }
+function exn(e){ return [e[0] || "", (e[1] || "") + (e[2] ? " (" + e[2] + ")" : "")]; }
+function strip(t){ return String(t || "").replace(/^\s*\d+\.\s*/, ""); }
+function joinS(a){ return a.filter(Boolean).map(function(x){ x = String(x).trim(); return /[.!?…»)]$/.test(x) ? x : x + "."; }).join(" "); }
+var complet = [];
+if (spec.pourquoi || (spec.objectifs || []).length) complet.push({ titre:"Pourquoi cette leçon", texte:joinS([spec.pourquoi].concat((spec.objectifs || []).map(function(o){ return "Objectif : " + o; }))) });
+if ((spec.dialogue || []).length) complet.push({ titre:"Mise en situation", texte:"Le dialogue de départ, à relire en repérant les formes de la leçon.", ex:spec.dialogue.map(function(d){ return [(d.qui ? d.qui + " : " : "") + (d.texte || ""), d.trad || ""]; }) });
+X.forEach(function(e){
+var t = strip(e.titre), c = e.construction || {}, ex = e.ex || [];
+complet.push({ titre:t, texte:joinS([e.quoi, e.quand ? "Quand l'utiliser : " + e.quand : ""]), ex:ex.slice(0, 3).map(exn) });
+var cons = [];
+if (c.aff) cons.push("Affirmatif : " + tx(c.aff) + (pair(c.aff)[1] ? " (" + pair(c.aff)[1] + ")" : ""));
+if (c.neg) cons.push("Négatif : " + tx(c.neg) + (pair(c.neg)[1] ? " (" + pair(c.neg)[1] + ")" : ""));
+if (c.q) cons.push("Question : " + tx(c.q) + (pair(c.q)[1] ? " (" + pair(c.q)[1] + ")" : ""));
+if (c.exceptions) cons.push("À savoir : " + c.exceptions);
+if (e.prononciation) cons.push("Prononciation : " + e.prononciation);
+if (cons.length) complet.push({ titre:t + " · comment on le construit", texte:joinS(cons) });
+var why = [e.pourquoi ? "Pourquoi : " + e.pourquoi : "", e.comparaison ? "Comparaison avec le français : " + e.comparaison : "", e.contraste ? "À ne pas confondre : " + e.contraste : ""];
+if (why.join("") || ex.length > 3) complet.push({ titre:t + " · logique et pièges", texte:joinS(why), ex:ex.slice(3).map(exn).concat((e.plus_ex || []).map(exn)), plus:e.plus || "" });
+});
+if ((spec.erreurs || []).length) complet.push({ titre:"Erreurs fréquentes", texte:joinS(spec.erreurs.map(function(m){ return "« " + m.faux + " » → « " + m.juste + " » : " + (m.pourquoi || ""); })), ex:spec.erreurs.map(function(m){ return [m.juste, m.trad || ""]; }) });
+if ((R.vocab || []).length) complet.push({ titre:"Vocabulaire clé", texte:R.vocab.map(function(v){ return v[0] + " = " + v[1]; }).join(" · ") + "." });
+var quiz = [];
+X.forEach(function(e){ var k = e.check; if (k && k.choix) quiz.push({ q:tx(k.q), trad:pair(k.q)[1], choix:k.choix, bonne:k.bonne, expl:k.expl || "" }); });
+((spec.pratique || {}).items || []).forEach(function(it){
+if (it.format !== "qcm" || /défi|defi|révision|revision/i.test(it.section || "")) return;
+quiz.push({ q:tx(it.q), trad:pair(it.q)[1], choix:it.choix, bonne:it.bonne, expl:it.expl || "" });
+});
+var piege = ((spec.erreurs || [])[0] ? "« " + spec.erreurs[0].faux + " » → « " + spec.erreurs[0].juste + " ». " : "") + ((R.points || []).filter(function(p){ return /piège/i.test(p); })[0] || "");
+var cons2 = X.map(function(e){ var c = e.construction || {}; return c.aff ? strip(e.titre).split(":")[0].trim() + " : " + tx(c.aff) : ""; }).filter(Boolean).join(" · ");
+var out = { id:spec.cible || "", titre:spec.titre || "", langue:spec.langue || "", code:spec.code || "", maternelle:spec.maternelle || "", codeMaternelle:spec.codeMaternelle || "", dir:spec.dir || "ltr",
+niveau:spec.niveau || "", date:date || "", ordre:num ? +num[1] : null, bloc:spec.bloc || "",
+notions:X.map(function(e){ return strip(e.titre).split(":")[0].trim(); }),
+fiche:{ regle:joinS(R.regles || []), construction:cons2, quand:joinS(X.map(function(e){ return e.quand ? strip(e.titre).split(":")[0].trim() + " : " + e.quand : ""; })), piege:piege.trim(), ex:(spec.exemples || []).map(exn) },
+complet:complet, quiz:quiz, gloss:spec.gloss || {} };
+if (sc) out.pratique = { score:sc.ok, total:sc.total, pct:sc.pct, date:date || "" };
+return out;
+}
 function quiz(root, spec){
 var mode = spec.mode || "pratique", isTest = mode === "controle" || mode === "placement";
 var items = spec.items || [], N = items.length;
@@ -269,7 +310,8 @@ items:items.map(function(it, k){ return { n:k + 1, format:it.format, section:it.
 question:String(it.q || it.consigne || "").replace(/\|/g, ""), reponse:userText(k), correct:counted(it) ? isRight(k) : null,
 bonne_reponse:counted(it) ? correctOf(it) : "", type_erreur:(!isRight(k) && it.type_erreur) || "", orthographe:(counted(it) && isRight(k) && typoOf(it, st.ans[k])) || "", indices:st.hints[k] || 0 }; }),
 ecrits:items.map(function(it, k){ return it.format === "ecrit" ? { consigne:it.consigne || it.q || "", texte:String(st.ans[k] || "") } : null; }).filter(Boolean),
-aides:sc.tOn ? LLTR.report() : null };
+aides:sc.tOn ? LLTR.report() : null,
+cours_carnet:(mode === "pratique" && spec.explications) ? coursCarnet(spec, s, stamp().date_locale) : undefined };
 }
 function itemHTML(k, showFeedback){
 var it = items[k], a = st.ans[k], h = "", locked = st.submitted || (showFeedback && st.checked[k]);
@@ -748,5 +790,5 @@ root.innerHTML = '<div class="ll-root"><div class="ll-err" role="alert">L\'écra
 if (typeof LLDBG !== "undefined"){ LLDBG.init({ root:root, ecran:spec && spec.ecran, version:"moteur " + VERSION }); LLDBG.issue("Écran non affiché", err && (err.message || String(err))); }
 }
 }
-return { mount:mount, version:VERSION, labels:L, mounts:function(){ return MOUNTS; } };
+return { mount:mount, version:VERSION, labels:L, mounts:function(){ return MOUNTS; }, coursCarnet:coursCarnet };
 })();
