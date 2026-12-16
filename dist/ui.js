@@ -1,5 +1,5 @@
 var LL = (function(){
-var VERSION = "1.0.5", MOUNTS = 0;
+var VERSION = "1.0.6", MOUNTS = 0;
 var L = {
 sauvegarder:"Sauvegarder", sauvegardeEnCours:"Sauvegarde en cours…", evaluer:"Faire évaluer mon niveau", envoi:"Envoi…", envoye:"Envoyé",
 retour:"Retour au tableau de bord", sauverPuisRevenir:"Sauvegarder puis revenir", revenirSans:"Revenir sans sauvegarder", pasSauve:"Tes résultats ne sont pas encore sauvegardés.",
@@ -7,7 +7,7 @@ poser:"Poser une question", poserPh:"Ta question sur ce point", envoyerQ:"Envoye
 precedent:"Précédent", suivant:"Suivant", valider:"Valider", indice:"Indice", jeSaisPas:"Je ne sais pas", question:"Question", sur:"sur",
 revue:"Vérifier mes réponses", nonRepondu:"Sans réponse", repondu:"Répondu", soumettre:"Rendre le test", confirmer:"Confirmer et rendre", annuler:"Annuler",
 confirmTxt:"Tu ne pourras plus modifier tes réponses.", manque:"Réponds à toutes les questions (ou « Je ne sais pas ») avant de rendre.", reponseVide:"Réponds d'abord.",
-resultat:"Résultat", correction:"Correction", taReponse:"Ta réponse", lancerTest:"Passer le test", trouPh:"Le mot manquant ou la phrase entière", trouAide:"Écris le mot manquant ou la phrase entière : les deux sont acceptés.", bonneReponse:"Bonne réponse", correct:"Correct", incorrect:"À revoir",
+resultat:"Résultat", correction:"Correction", taReponse:"Ta réponse", lancerTest:"Passer le test", trouPh:"Le mot manquant ou la phrase entière", trouAide:"Écris le mot manquant ou la phrase entière : les deux sont acceptés.", bonneReponse:"Bonne réponse", correct:"Correct", incorrect:"À revoir", orthographe:"Juste, mais attention à l'orthographe : {x}",
 ecritEnvoye:"Envoyé à Claude pour évaluation", parFormat:"Par format", indicesUtilises:"Indices utilisés", aucune:"aucune",
 ecouter:"Écouter", stop:"Arrêter", phrasePrec:"Phrase précédente", phraseSuiv:"Phrase suivante", vitesse:"Vitesse", audioIndispo:"L'audio n'est pas disponible sur cet appareil : cette question n'est pas comptée.",
 ordreAide:"Touche les mots dans l'ordre.", effacer:"Effacer", assocAide:"Touche un élément à gauche, puis son correspondant à droite.",
@@ -205,7 +205,37 @@ return "";
 }
 function trouPhrase(it, r){ var q = Array.isArray(it.q) ? it.q[0] : it.q; q = String(q || "").replace(/\|/g, ""); return q.indexOf("___") >= 0 ? q.split("___").join(r).replace(/\s+(['’])/g, "$1") : ""; }
 function trouOk(it, a){ var na = norm(a); if (!na) return false;
-return (it.reponses || []).some(function(r){ var ph = trouPhrase(it, r); return norm(r) === na || (ph && norm(ph) === na); }); }
+if ((it.reponses || []).some(function(r){ var ph = trouPhrase(it, r); return norm(r) === na || (ph && norm(ph) === na); })) return true;
+return !!typoOf(it, a); }
+var CONFUS = ["quite|quiet","affect|effect","advise|advice","later|latter","dessert|desert","loose|loser","whose|whole","since|sense","though|through","quiet|quite"];
+function isEnding(x, base){ return ["s","d","r","n","y"].indexOf(x) >= 0 || (x === "t" && /[nlm]$/.test(base)); }
+function dist1(x, y){
+if (x === y) return false; var lx = x.length, ly = y.length; if (Math.abs(lx - ly) > 1) return false;
+var i = 0; while (i < lx && i < ly && x[i] === y[i]) i++;
+if (lx === ly){ if (x.slice(i + 1) === y.slice(i + 1)) return true; return i + 1 < lx && x[i] === y[i + 1] && x[i + 1] === y[i] && x.slice(i + 2) === y.slice(i + 2); }
+return lx > ly ? x.slice(i + 1) === y.slice(i) : x.slice(i) === y.slice(i + 1);
+}
+function typoOf(it, a){
+if (it.strict || it.format !== "trou") return "";
+var wa = norm(a).split(" "), found = "";
+(it.reponses || []).some(function(r){
+var cands = [r]; var ph = trouPhrase(it, r); if (ph) cands.push(ph);
+return cands.some(function(c){
+var wc = norm(c).split(" "); if (wc.length !== wa.length) return false;
+var diff = -1;
+for (var j = 0; j < wc.length; j++){ if (wc[j] !== wa[j]){ if (diff >= 0) return false; diff = j; } }
+if (diff < 0) return false;
+var good = wc[diff], typed = wa[diff];
+if (good.length < 5 || !/^[a-z]+$/.test(good + typed)) return false;
+var lg = good.length > typed.length ? good : typed, sh = lg === good ? typed : good;
+if (lg.indexOf(sh) === 0 && isEnding(lg.slice(sh.length), sh)) return false;
+if (CONFUS.indexOf(good + "|" + typed) >= 0 || CONFUS.indexOf(typed + "|" + good) >= 0) return false;
+if (!dist1(good, typed)) return false;
+found = good; return true;
+});
+});
+return found;
+}
 function isRight(k){
 var it = items[k], a = st.ans[k]; if (a === undefined || a === "__idk__") return false;
 if (it.format === "qcm" || it.format === "ecoute") return a === it.bonne;
@@ -237,7 +267,7 @@ date_locale:stamp().date_locale, fuseau:stamp().fuseau, duree_s:Math.round((Date
 indices_utilises:Object.keys(st.hints).length,
 items:items.map(function(it, k){ return { n:k + 1, format:it.format, section:it.section || it.competence || "", notion:it.notion || "",
 question:String(it.q || it.consigne || "").replace(/\|/g, ""), reponse:userText(k), correct:counted(it) ? isRight(k) : null,
-bonne_reponse:counted(it) ? correctOf(it) : "", type_erreur:(!isRight(k) && it.type_erreur) || "", indices:st.hints[k] || 0 }; }),
+bonne_reponse:counted(it) ? correctOf(it) : "", type_erreur:(!isRight(k) && it.type_erreur) || "", orthographe:(counted(it) && isRight(k) && typoOf(it, st.ans[k])) || "", indices:st.hints[k] || 0 }; }),
 ecrits:items.map(function(it, k){ return it.format === "ecrit" ? { consigne:it.consigne || it.q || "", texte:String(st.ans[k] || "") } : null; }).filter(Boolean),
 aides:sc.tOn ? LLTR.report() : null };
 }
@@ -298,6 +328,7 @@ if (it.format === "ecrit"){ return '<div class="ll-panel">' + esc(L.ecritEnvoye)
 if (!counted(it)) return '<div class="ll-mut">' + esc(L.audioIndispo) + '</div>';
 var r = isRight(k);
 h += '<div class="ll-panel ' + (r ? 'll-good' : 'll-bad') + '"><strong>' + esc(r ? L.correct : L.incorrect) + '</strong>';
+var ty = r ? typoOf(it, st.ans[k]) : ""; if (ty) h += '<div>' + esc(L.orthographe.replace("{x}", ty)) + '</div>';
 if (!r){ h += '<div>' + esc(L.taReponse) + ' : ' + esc(userText(k) || "—") + '</div><div>' + esc(L.bonneReponse) + ' : ' + sc.t([correctOf(it), it.trad_reponse || ""]) + '</div>'; }
 if (it.expl) h += '<p>' + esc(it.expl) + '</p>';
 (it.exemples || []).forEach(function(p){ h += '<div>' + sc.t(p) + '<div class="ll-tr">' + esc(p[1] || "") + '</div></div>'; });
