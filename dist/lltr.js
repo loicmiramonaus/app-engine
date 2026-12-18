@@ -26,7 +26,7 @@ st.textContent =
 ".lltr-mode button{font:inherit;padding:.3rem .9rem;border:0;background:var(--bg2,#f4f6fa);color:var(--fg,inherit);cursor:pointer}"+
 ".lltr-mode button[aria-checked=true]{background:var(--acc,#2f6fed);color:#fff;font-weight:600}"+
 ".lltr-mode .hint{color:var(--mut,#666);font-size:.8rem}"+
-".lltr-b{position:absolute;z-index:5;min-width:220px;max-width:340px;background:var(--bg,#fff);color:var(--fg,#1c1f26);border:1px solid var(--bd,#ccc);border-radius:10px;padding:.6rem .7rem;box-shadow:0 6px 20px rgba(0,0,0,.18);font-size:.92rem;line-height:1.4;direction:ltr;text-align:left}"+
+".lltr-b{position:absolute;z-index:5;min-width:min(220px,calc(100vw - 24px));max-width:min(340px,calc(100vw - 24px));box-sizing:border-box;overflow-wrap:anywhere;background:var(--bg,#fff);color:var(--fg,#1c1f26);border:1px solid var(--bd,#ccc);border-radius:10px;padding:.6rem .7rem;box-shadow:0 6px 20px rgba(0,0,0,.18);font-size:.92rem;line-height:1.4;direction:ltr;text-align:left}"+
 ".lltr-b .h{font-weight:700;font-size:1rem}.lltr-b .m{color:var(--mut,#666);font-size:.82rem}"+
 ".lltr-b .row{display:flex;gap:.35rem;flex-wrap:wrap;margin-top:.5rem}"+
 ".lltr-b button{font:inherit;font-size:.82rem;padding:.25rem .5rem;border-radius:7px;border:1px solid var(--bd,#ccc);background:var(--bg2,#f4f6fa);color:var(--fg,inherit);cursor:pointer}"+
@@ -259,6 +259,7 @@ if (ev.key === "Escape" && S.open){ closeB(true); }
 }
 return {
 init: function(cfg){
+var memeRacine = !!C && BOUND === cfg.root; // page qui se redessine (carnet) : on garde la bulle ouverte pour restore()
 C = cfg; C.gloss = C.gloss || {}; C.sent = C.sent || [];
 if (cfg.ui) Object.keys(cfg.ui).forEach(function(k){ if (typeof cfg.ui[k] === "string" && cfg.ui[k]) L[k] = cfg.ui[k]; });
 if (cfg.mode === "phrase" || cfg.mode === "mot") S.mode = cfg.mode;
@@ -266,7 +267,7 @@ var g = {}; Object.keys(C.gloss).forEach(function(k){ g[key(k)] = C.gloss[k]; })
 css();
 if (BOUND && BOUND !== C.root){ BOUND.removeEventListener("click", onClick); BOUND.removeEventListener("keydown", onKey); }
 if (BOUND !== C.root){ C.root.addEventListener("click", onClick); C.root.addEventListener("keydown", onKey); BOUND = C.root; }
-S.open = null;
+if (!memeRacine) S.open = null;
 if (!DOCBOUND){
 DOCBOUND = true;
 document.addEventListener("keydown", function(ev){ if (ev.key === "Escape" && S.open && !C.root.contains(ev.target)) closeB(true); });

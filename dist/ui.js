@@ -1,5 +1,5 @@
 var LL = (function(){
-var VERSION = "1.0.7", MOUNTS = 0;
+var VERSION = "1.0.8", MOUNTS = 0;
 var L = {
 sauvegarder:"Sauvegarder", sauvegardeEnCours:"Sauvegarde en cours…", evaluer:"Faire évaluer mon niveau", envoi:"Envoi…", envoye:"Envoyé",
 retour:"Retour au tableau de bord", sauverPuisRevenir:"Sauvegarder puis revenir", revenirSans:"Revenir sans sauvegarder", pasSauve:"Tes résultats ne sont pas encore sauvegardés.",
